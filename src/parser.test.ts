@@ -175,3 +175,21 @@ test('should run an unclosed url() to the end of input', () => {
     { property: 'background', value: 'url(a;color:red' },
   ]);
 });
+
+const blocks = [
+  'rgb(1;2)',
+  '[a;b]',
+  '{a;b}',
+  'calc((1px;2px) + [)];3px)',
+  'url("a)" ;b)',
+  'a\\( b',
+  '\\)url(x "a;)")',
+  'a) b]',
+];
+
+test.each(blocks)('should end `%s` at the right `;`', (value) => {
+  expect(declarations(`--x: ${value}; color: red`)).toMatchObject([
+    { property: '--x', value },
+    { property: 'color', value: 'red' },
+  ]);
+});
