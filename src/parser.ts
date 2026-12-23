@@ -4,6 +4,9 @@ import type { Token } from './token';
 import { Lexer } from './lexer';
 import { TOKEN_KINDS } from './token';
 
+const BRACKET = /[()[\]{}]/;
+const CLOSERS: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
+
 export class Parser {
   private lexer: Lexer;
   private currentToken: Token;
@@ -45,15 +48,24 @@ export class Parser {
 
     let value = '';
     let lastValueToken = this.currentToken;
+    // blocks still open: a `;` inside (), [] or {} belongs to the value
+    const closers: string[] = [];
     while (true) {
       const kind = this.currentToken.kind;
-      if (kind === TOKEN_KINDS.SEMICOLON || kind === TOKEN_KINDS.EOF) {
+      if (
+        kind === TOKEN_KINDS.EOF ||
+        (kind === TOKEN_KINDS.SEMICOLON && closers.length === 0)
+      ) {
         break;
       }
 
       if (kind === TOKEN_KINDS.COMMENT) {
         this.advance();
         continue;
+      }
+
+      if (kind === TOKEN_KINDS.IDENT && BRACKET.test(this.currentToken.value)) {
+        this.trackBlocks(this.currentToken.value, closers);
       }
 
       value += this.currentToken.value;
@@ -85,6 +97,23 @@ export class Parser {
     };
   }
 
+  private trackBlocks(ident: string, closers: string[]): void {
+    for (let i = 0; i < ident.length; i++) {
+      const char = ident.charAt(i);
+      if (char === '\\') {
+        i++;
+        continue;
+      }
+
+      const closer = CLOSERS[char];
+      if (closer) {
+        closers.push(closer);
+      } else if (char === closers[closers.length - 1]) {
+        closers.pop();
+      }
+    }
+  }
+
   private comment(): Comment {
     const commentToken = this.currentToken;
     const node: Comment = {
@@ -114,6 +143,7 @@ export class Parser {
           declarations.push(this.comment());
           break;
         case TOKEN_KINDS.IDENT:
+        case TOKEN_KINDS.URL:
           declarations.push(this.declaration());
           break;
         case TOKEN_KINDS.BAD_COMMENT:
