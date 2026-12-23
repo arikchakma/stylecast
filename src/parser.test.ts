@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import type { Node } from './ast';
-import { parse } from './parser';
+import { declarations, parse } from './parser';
 
 type Case = [string, Node[]];
 
@@ -151,4 +151,27 @@ const errors: [unknown, string | RegExp][] = [
 
 test.each(errors)('should throw `%s`', (value, message) => {
   expect(() => parse(value)).toThrow(message);
+});
+
+const urls = [
+  'url(data:image/png;base64,iVBORw0KGgo=)',
+  'URL( data:image/png;base64,AA== )',
+  'url(a;b\\);c)',
+  'url(a(b;c)',
+  "url(data:image/svg+xml;utf8,<svg id='a'/>)",
+  'url(http://x.test/*.png;v=1)',
+  'no-repeat,url(a;b) center',
+];
+
+test.each(urls)('should keep `%s` in one value', (url) => {
+  expect(declarations(`background: ${url}; color: red`)).toMatchObject([
+    { property: 'background', value: url },
+    { property: 'color', value: 'red' },
+  ]);
+});
+
+test('should run an unclosed url() to the end of input', () => {
+  expect(declarations('background: url(a;color:red')).toMatchObject([
+    { property: 'background', value: 'url(a;color:red' },
+  ]);
 });

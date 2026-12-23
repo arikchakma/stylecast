@@ -14,6 +14,8 @@ export const TOKEN_KINDS = {
   STRING: 'string-token', // "Open Sans", 'Roboto'
   BAD_STRING: 'bad-string', // "Open Sans, 'Roboto"
 
+  URL: 'url-token', // url(data:image/png;base64,...), unquoted
+
   // Operators / delimiters
   DELIM: 'delim-token', // -, +, /, *, =, etc.
 

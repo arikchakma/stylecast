@@ -114,6 +114,7 @@ export class Parser {
           declarations.push(this.comment());
           break;
         case TOKEN_KINDS.IDENT:
+        case TOKEN_KINDS.URL:
           declarations.push(this.declaration());
           break;
         case TOKEN_KINDS.BAD_COMMENT:

@@ -16,6 +16,13 @@ const COMMA = ','.charCodeAt(0);
 const BACKSLASH = '\\'.charCodeAt(0);
 const QUOTE = '"'.charCodeAt(0);
 const APOSTROPHE = "'".charCodeAt(0);
+const CLOSE_PAREN = ')'.charCodeAt(0);
+const LOWER_U = 'u'.charCodeAt(0);
+
+// `url(` with no quoted argument
+const UNQUOTED_URL = /url\((?![ \t\n\r\f]*["'])/iy;
+// the text before continues the name: `my-url(`, `\(url(`
+const NAME_BEFORE = /[\w\-\\#@\u0080-\uffff]$|\\.$/;
 
 const FIXED_IDENT_CHARS = new Set([
   COLON,
@@ -199,6 +206,41 @@ export class Lexer {
     };
   }
 
+  private isUrlStart(): boolean {
+    UNQUOTED_URL.lastIndex = this.position;
+    return (
+      UNQUOTED_URL.test(this.source) &&
+      !NAME_BEFORE.test(
+        this.source.slice(Math.max(0, this.position - 2), this.position)
+      )
+    );
+  }
+
+  // only `)` or the end of input closes it: quotes, `;` and `/*` are part of it
+  private url(): Token {
+    const start = this.position;
+    const startLine = this.line;
+    const startColumn = this.column;
+
+    while (true) {
+      const b = this.consume();
+      if (b === null || b === CLOSE_PAREN) {
+        break;
+      }
+
+      if (b === BACKSLASH) {
+        this.consume();
+      }
+    }
+
+    return {
+      kind: TOKEN_KINDS.URL,
+      value: this.source.slice(start, this.position),
+      start: { line: startLine, column: startColumn },
+      end: { line: this.line, column: this.column },
+    };
+  }
+
   private ident(): Token {
     const start = this.position;
     const startLine = this.line;
@@ -208,7 +250,12 @@ export class Lexer {
 
     while (true) {
       const b = this.peek();
-      if (b === null || this.isWhitespace(b) || FIXED_IDENT_CHARS.has(b)) {
+      if (
+        b === null ||
+        this.isWhitespace(b) ||
+        FIXED_IDENT_CHARS.has(b) ||
+        ((b | 0x20) === LOWER_U && this.isUrlStart())
+      ) {
         break;
       }
 
@@ -249,6 +296,10 @@ export class Lexer {
 
     if (this.isWhitespace(b)) {
       return this.whitespace();
+    }
+
+    if ((b | 0x20) === LOWER_U && this.isUrlStart()) {
+      return this.url();
     }
 
     const ch = String.fromCharCode(b);
